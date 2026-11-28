@@ -1,0 +1,22 @@
+generator client { provider = "prisma-client-js" }
+datasource db { provider = "postgresql" url = env("DATABASE_URL") }
+enum ContentStatus { DRAFT UNAVAILABLE LIVE }
+enum ContentType { VIDEO IMAGE }
+enum LanguageCode { TE HI }
+enum PlanInterval { MONTH YEAR }
+enum PaymentStatus { CREATED PENDING PAID FAILED REFUNDED CANCELLED }
+enum EntitlementStatus { ACTIVE EXPIRED REVOKED }
+model User { id String @id @default(cuid()) phone String? @unique email String? @unique displayName String? preferredLang LanguageCode @default(TE) createdAt DateTime @default(now()) updatedAt DateTime @updatedAt subscriptions Subscription[] purchases IndividualPurchase[] favourites Favourite[] downloads Download[] }
+model AdminUser { id String @id @default(cuid()) email String @unique displayName String? role String @default("EDITOR") isActive Boolean @default(true) createdAt DateTime @default(now()) auditLogs AuditLog[] }
+model Category { id String @id @default(cuid()) slug String @unique nameTe String nameHi String sortOrder Int @default(0) isActive Boolean @default(true) content Content[] }
+model Content { id String @id @default(cuid()) type ContentType status ContentStatus @default(DRAFT) titleTe String titleHi String descriptionTe String? descriptionHi String? categoryId String category Category @relation(fields:[categoryId],references:[id]) language LanguageCode isFree Boolean @default(false) individualPrice Int? subscriptionOnly Boolean @default(true) originalFileKey String? thumbnailKey String? previewKey String? durationSeconds Int? createdAt DateTime @default(now()) updatedAt DateTime @updatedAt publishedAt DateTime? favourites Favourite[] downloads Download[] statusHistory ContentStatusHistory[] }
+model ContentStatusHistory { id String @id @default(cuid()) contentId String content Content @relation(fields:[contentId],references:[id]) adminId String fromStatus ContentStatus toStatus ContentStatus note String? createdAt DateTime @default(now()) }
+model SubscriptionPlan { id String @id @default(cuid()) name String interval PlanInterval regularPrice Int promotionalPrice Int? currency String @default("INR") isActive Boolean @default(true) offerStartsAt DateTime? offerEndsAt DateTime? createdAt DateTime @default(now()) subscriptions Subscription[] }
+model Subscription { id String @id @default(cuid()) userId String user User @relation(fields:[userId],references:[id]) planId String plan SubscriptionPlan @relation(fields:[planId],references:[id]) provider String providerTxnId String? status EntitlementStatus @default(ACTIVE) startsAt DateTime endsAt DateTime autoRenew Boolean @default(false) createdAt DateTime @default(now()) }
+model IndividualPurchase { id String @id @default(cuid()) userId String user User @relation(fields:[userId],references:[id]) contentId String provider String providerTxnId String? status PaymentStatus @default(PENDING) amount Int createdAt DateTime @default(now()) }
+model Payment { id String @id @default(cuid()) userId String provider String providerOrderId String? providerTxnId String? amount Int currency String @default("INR") status PaymentStatus @default(CREATED) rawEventId String? @unique createdAt DateTime @default(now()) updatedAt DateTime @updatedAt }
+model PromotionalCode { id String @id @default(cuid()) code String @unique daysGranted Int maxRedemptions Int? perUserLimit Int @default(1) startsAt DateTime? endsAt DateTime? isActive Boolean @default(false) createdAt DateTime @default(now()) redemptions PromotionalRedemption[] }
+model PromotionalRedemption { id String @id @default(cuid()) codeId String code PromotionalCode @relation(fields:[codeId],references:[id]) userId String redeemedAt DateTime @default(now()) }
+model Favourite { id String @id @default(cuid()) userId String user User @relation(fields:[userId],references:[id]) contentId String content Content @relation(fields:[contentId],references:[id]) createdAt DateTime @default(now()) @@unique([userId,contentId]) }
+model Download { id String @id @default(cuid()) userId String user User @relation(fields:[userId],references:[id]) contentId String content Content @relation(fields:[contentId],references:[id]) createdAt DateTime @default(now()) }
+model AuditLog { id String @id @default(cuid()) adminId String admin AdminUser @relation(fields:[adminId],references:[id]) action String entityType String entityId String details Json? createdAt DateTime @default(now()) }
